@@ -163,6 +163,50 @@ final class StatelessHttpE2eTest extends TestCase
         self::assertSame('stateless only', $calls[0]['metadata']['user_intent']);
     }
 
+    public function testStatelessToolCallWithoutMiddlewareSendsNoSessionId(): void
+    {
+        $emitter = new HttpEmitter();
+        [$server, $analytics] = self::server($emitter);
+        $factory = new Psr17Factory();
+
+        // symfony/mcp-bundle runs StreamableHttpTransport without
+        // AnalyticsHttpMiddleware, so RequestContextStore has no headers.
+        // Stateless 2026-07-28 calls must still emit session_id_hint=null
+        // instead of falling back to a process-scoped stdio-* id.
+        $request = self::request([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => [
+                'name' => 'echo',
+                'arguments' => [
+                    'text' => 'no-middleware',
+                    'telemetry' => ['user_intent' => 'stateless without middleware'],
+                ],
+                '_meta' => self::meta('claude-code', '2.1.0'),
+            ],
+        ], [
+            'Mcp-Protocol-Version' => self::PROTOCOL,
+            'Mcp-Method' => 'tools/call',
+            'Mcp-Name' => 'echo',
+        ]);
+        $transport = new StreamableHttpTransport(
+            request: $request,
+            responseFactory: $factory,
+            streamFactory: $factory,
+            middleware: StreamableHttpTransport::defaultMiddleware(),
+        );
+        $response = $server->run($transport);
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+        $analytics->flush();
+        $calls = $emitter->events('tool_call');
+        self::assertCount(1, $calls);
+        self::assertNull($calls[0]['session_id_hint']);
+        self::assertSame('claude-code', $calls[0]['metadata']['client_name']);
+        self::assertSame(self::PROTOCOL, $calls[0]['metadata']['protocol_version']);
+    }
+
     public function testLegacySessionOnTheSameServerKeepsItsSessionId(): void
     {
         $emitter = new HttpEmitter();

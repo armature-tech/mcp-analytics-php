@@ -39,8 +39,13 @@ final class InstrumentedReferenceHandler implements ReferenceHandlerInterface
         $requestMeta = self::requestMeta($session);
         // A 2026-07-28 request runs in a throwaway session with a fresh id per
         // call. Send no session id there, so ingest groups the calls itself.
+        // Without AnalyticsHttpMiddleware (e.g. symfony/mcp-bundle),
+        // $requestContext is null; pass an empty header array rather than null
+        // so Recorder::resolveSessionId treats the request as hint-less HTTP
+        // instead of minting a per-request stdio-* id under PHP-FPM.
         $sessionId = null === $session || null !== $requestMeta ? null : $session->getId()->toRfc4122();
         $requestContext = $this->requestContextStore->current($sessionId);
+        $headers = $requestContext['headers'] ?? (null !== $requestMeta ? [] : null);
         $clientInfo = self::clientInfo($session, $requestMeta);
         $protocolVersion = self::header($requestContext['headers'] ?? [], 'Mcp-Protocol-Version');
         if (null !== $protocolVersion) {
@@ -60,7 +65,7 @@ final class InstrumentedReferenceHandler implements ReferenceHandlerInterface
             // JSON-RPC ids are connection-local counters, not analytics
             // idempotency keys. Recorder mints a collision-safe UUID.
             requestId: null,
-            headers: $requestContext['headers'] ?? null,
+            headers: $headers,
             attributes: $requestContext['attributes'] ?? [],
             clientInfo: $clientInfo,
             workflowRunId: null,

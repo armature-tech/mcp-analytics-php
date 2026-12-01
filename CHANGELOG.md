@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stateless 2026-07-28 tool calls handled without `AnalyticsHttpMiddleware` (such as `symfony/mcp-bundle`) now emit `session_id_hint: null` instead of falling back to a per-request `stdio-<uuid>` id under PHP-FPM. `Recorder` also restricts the `stdio-<uuid>` fallback to CLI SAPIs (`cli`, `phpdbg`).
+
 - Support `mcp/sdk` 0.9 (the constraint is now `^0.7 || ^0.8 || ^0.9`), so applications can upgrade to `symfony/mcp-bundle` 0.15 and 1.0.0-BETA1. The instrumented registry forwards 0.9's `publishesListChanges()` to the registry it wraps, so the server announces `listChanged` as it would without the SDK, and tools keep their `execution` (task support) when the SDK adds `telemetry` to their input schema. Nothing changes on 0.7 and 0.8. `mcp/sdk` 0.10 is not supported yet.
 
 - When no PSR-17 stream factory can be found to add the `send_feedback` sentence, `httpMiddleware()` sends Claude Code's `initialize` or `server/discover` response unchanged. With v0.1.15 the request failed and Claude Code could not connect.

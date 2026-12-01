@@ -410,11 +410,16 @@ final class Recorder
             return $explicit;
         }
         if (null === $headers) {
-            return SessionIds::processScoped();
+            return self::isCliSapi() ? SessionIds::processScoped() : null;
         }
         $header = \trim(SessionIds::header($headers, 'mcp-session-id') ?? '');
 
         return '' === $header ? null : $header;
+    }
+
+    private static function isCliSapi(): bool
+    {
+        return 'cli' === \PHP_SAPI || 'phpdbg' === \PHP_SAPI;
     }
 
     /**
